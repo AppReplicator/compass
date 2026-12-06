@@ -91,20 +91,35 @@ async function showWindowWhenReady(
   isMaximized?: boolean,
   isFullScreen?: boolean
 ) {
-  await once(bw, 'ready-to-show');
-  if (isMaximized) {
-    // win.maximize() maximizes the window.
-    // This will also show (but not focus) the window if it isn't being displayed already.
-    bw.maximize();
+  let shown = false;
+  const doShow = () => {
+    if (shown || bw.isDestroyed()) return;
+    shown = true;
+    if (isMaximized) {
+      bw.maximize();
+      bw.focus();
+      return;
+    }
+
+    if (isFullScreen) {
+      bw.setFullScreen(true);
+    }
+
+    bw.show();
     bw.focus();
-    return;
-  }
+  };
 
-  if (isFullScreen) {
-    bw.setFullScreen(true);
-  }
-
-  bw.show();
+  bw.once('ready-to-show', () => {
+    console.log('[Compass] Window ready-to-show event fired');
+    doShow();
+  });
+  // Fallback in case ready-to-show is delayed or blocked
+  setTimeout(() => {
+    if (!shown) {
+      console.log('[Compass] Showing window via fallback timer');
+      doShow();
+    }
+  }, 2000);
 }
 
 /**
@@ -304,6 +319,7 @@ function showConnectWindow(
   window.once('closed', onWindowClosed);
 
   debug(`Loading page ${rendererUrl} in main window`);
+  console.log(`[Compass] Loading page ${rendererUrl} in main window`);
 
   void showWindowWhenReady(window, isMaximized, isFullScreen);
 
@@ -391,20 +407,20 @@ async function onAppReady() {
   // install development tools (devtron, react tools) if in development mode
   if (process.env.NODE_ENV === 'development') {
     debug('Activating Compass specific devtools...');
-    const { default: installDevtools, REACT_DEVELOPER_TOOLS } =
-      await import('electron-devtools-installer');
-    try {
-      // @ts-expect-error typescript is right and default export from
-      // electron-devtools-installer is not a function, but because we're
-      // passing this code through the bundler it all works fine. In theory we
-      // should switch tsconfing to moduleResolution: bundler to fix this, on
-      // practice switching to anything that prefers esm over cjs causes a lot
-      // of code to stop compiling because types are not being resolved
-      // correctly, so we're just ignoring this error for now
-      await installDevtools(REACT_DEVELOPER_TOOLS);
-    } catch {
-      // noop
-    }
+    void (async () => {
+      try {
+        const { default: installDevtools, REACT_DEVELOPER_TOOLS } =
+          await import('electron-devtools-installer');
+        await Promise.race([
+          installDevtools(REACT_DEVELOPER_TOOLS),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Devtools timeout')), 3000)
+          ),
+        ]);
+      } catch {
+        // noop
+      }
+    })();
   }
 }
 

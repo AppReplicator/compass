@@ -93,6 +93,7 @@ export const QueryBarActions = {
   SetQueryFinished: 'compass-query-bar/SetQueryFinished',
   FilterChangeStarted: 'compass-query-bar/FilterChangeStarted',
   ApplyQuery: 'compass-query-bar/ApplyQuery',
+  ResetField: 'compass-query-bar/ResetField',
   ResetQuery: 'compass-query-bar/ResetQuery',
   ApplyFromHistoryStarted: 'compass-query-bar/ApplyFromHistoryStarted',
   ApplyFromHistoryFinished: 'compass-query-bar/ApplyFromHistoryFinished',
@@ -242,6 +243,15 @@ export const applyQuery = (
     }
     return query;
   };
+};
+
+type ResetFieldAction = {
+  type: typeof QueryBarActions.ResetField;
+  name: QueryProperty;
+};
+
+export const resetField = (name: QueryProperty): ResetFieldAction => {
+  return { type: QueryBarActions.ResetField, name };
 };
 
 type ResetQueryAction = {
@@ -844,6 +854,27 @@ export const queryBarReducer: Reducer<QueryBarState, Action> = (
         },
       },
       applyId: (state.applyId + 1) % Number.MAX_SAFE_INTEGER,
+    };
+  }
+
+  if (isAction<ResetFieldAction>(action, QueryBarActions.ResetField)) {
+    return {
+      ...state,
+      fields: {
+        ...state.fields,
+        [action.name]: {
+          string: '',
+          value: DEFAULT_QUERY_VALUES[action.name],
+          valid: true,
+        },
+      },
+      pendingParseFieldRequestIds: omit(
+        state.pendingParseFieldRequestIds,
+        action.name
+      ),
+      pendingHistoryRequestId: null,
+      unsafeIntegerFilterString:
+        action.name === 'filter' ? null : state.unsafeIntegerFilterString,
     };
   }
 

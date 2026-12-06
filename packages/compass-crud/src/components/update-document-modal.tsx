@@ -15,8 +15,8 @@ import {
   useDarkMode,
   useId,
 } from '@mongodb-js/compass-components';
-import type { Document } from 'hadron-document';
-import HadronDocument from 'hadron-document';
+import type { Document } from '@mongodb-js/hadron-document';
+import HadronDocument from '@mongodb-js/hadron-document';
 import {
   createDocumentAutocompleter,
   CodemirrorMultilineEditor,

@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useMemo } from 'react';
 import {
+  Icon,
+  IconButton,
   Label,
   TextInput,
   Tooltip,
@@ -20,6 +22,7 @@ import type {
 } from '../constants/query-option-definition';
 import {
   changeField,
+  resetField,
   unsafeIntegerReceived,
 } from '../stores/query-bar-reducer';
 import type { QueryProperty } from '../constants/query-properties';
@@ -49,6 +52,21 @@ const documentEditorOptionStyles = css({
   minWidth: spacing[7],
   display: 'flex',
   flexGrow: 1,
+});
+
+const optionControlWrapperStyles = css({
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: spacing[50],
+});
+
+const optionInputFlexStyles = css({
+  flex: 1,
+  minWidth: 0,
+});
+
+const fieldResetButtonStyles = css({
+  flex: 'none',
 });
 
 const numericTextInputLightStyles = css({
@@ -93,6 +111,7 @@ type QueryOptionProps = {
   value?: string;
   hasError: boolean;
   onChange: (name: QueryBarProperty, value: string) => void;
+  onResetField?: (name: QueryBarProperty) => void;
   placeholder?: string | (() => HTMLElement);
   onApply?(): void;
   onUnsafeIntegerReceived(name: QueryBarProperty): void;
@@ -122,6 +141,7 @@ const WithOptionDefinitionTextInputProps: React.FunctionComponent<{
 const QueryOption: React.FunctionComponent<QueryOptionProps> = ({
   hasError,
   onChange,
+  onResetField,
   id,
   placeholder,
   name,
@@ -138,6 +158,7 @@ const QueryOption: React.FunctionComponent<QueryOptionProps> = ({
 
   const optionDefinition = OPTION_DEFINITION[name];
   const isDocumentEditor = optionDefinition.type === 'document';
+  const fieldLabel = optionDefinition.label ?? name;
 
   placeholder ??= optionDefinition.placeholder;
   value ??= '';
@@ -211,75 +232,93 @@ const QueryOption: React.FunctionComponent<QueryOptionProps> = ({
           </Label>
         </div>
       )}
-      <div className={cx(isDocumentEditor && documentEditorOptionStyles)}>
-        {isDocumentEditor ? (
-          <OptionEditor
-            optionName={name as QueryOptionOfTypeDocument}
-            hasError={hasError}
-            id={id}
-            onChange={onValueChange}
-            onBlur={onBlurEditor}
-            placeholder={placeholder}
-            value={value}
-            data-testid={`query-bar-option-${name}-input`}
-            onApply={onApply}
-            disabled={disabled}
-            onUnsafeInteger={onUnsafeInteger}
-          />
-        ) : (
-          <WithOptionDefinitionTextInputProps definition={optionDefinition}>
-            {({ props }) => {
-              const textInput = (
-                <TextInput
-                  aria-labelledby={`query-bar-option-input-${name}-label`}
-                  id={id}
-                  data-testid={`query-bar-option-${name}-input`}
-                  className={cx(
-                    darkMode
-                      ? numericTextInputDarkStyles
-                      : numericTextInputLightStyles,
-                    hasError && optionInputWithErrorStyles
-                  )}
-                  type="text"
-                  sizeVariant="small"
-                  state={hasError ? 'error' : 'none'}
-                  value={value}
-                  onChange={(evt: React.ChangeEvent<HTMLInputElement>) =>
-                    onValueChange(evt.currentTarget.value)
-                  }
-                  onBlur={onBlurEditor}
-                  placeholder={placeholder as string}
-                  disabled={disabled}
-                  {...props}
-                />
-              );
-
-              // Wrap maxTimeMS field with tooltip in web environment when exceeding limit
-              if (exceedsMaxTimeMSLimit) {
-                return (
-                  <Tooltip
-                    enabled={true}
-                    open={true}
-                    trigger={({
-                      children,
-                      ...triggerProps
-                    }: React.HTMLProps<HTMLDivElement>) => (
-                      <div {...triggerProps}>
-                        {textInput}
-                        {children}
-                      </div>
-                    )}
-                  >
-                    Operations longer than 5 minutes are not supported in the
-                    web environment
-                  </Tooltip>
-                );
-              }
-
-              return textInput;
-            }}
-          </WithOptionDefinitionTextInputProps>
+      <div
+        className={cx(
+          optionControlWrapperStyles,
+          isDocumentEditor && documentEditorOptionStyles
         )}
+      >
+        <div className={cx(isDocumentEditor && optionInputFlexStyles)}>
+          {isDocumentEditor ? (
+            <OptionEditor
+              optionName={name as QueryOptionOfTypeDocument}
+              hasError={hasError}
+              id={id}
+              onChange={onValueChange}
+              onBlur={onBlurEditor}
+              placeholder={placeholder}
+              value={value}
+              data-testid={`query-bar-option-${name}-input`}
+              onApply={onApply}
+              disabled={disabled}
+              onUnsafeInteger={onUnsafeInteger}
+            />
+          ) : (
+            <WithOptionDefinitionTextInputProps definition={optionDefinition}>
+              {({ props }) => {
+                const textInput = (
+                  <TextInput
+                    aria-labelledby={`query-bar-option-input-${name}-label`}
+                    id={id}
+                    data-testid={`query-bar-option-${name}-input`}
+                    className={cx(
+                      darkMode
+                        ? numericTextInputDarkStyles
+                        : numericTextInputLightStyles,
+                      hasError && optionInputWithErrorStyles
+                    )}
+                    type="text"
+                    sizeVariant="small"
+                    state={hasError ? 'error' : 'none'}
+                    value={value}
+                    onChange={(evt: React.ChangeEvent<HTMLInputElement>) =>
+                      onValueChange(evt.currentTarget.value)
+                    }
+                    onBlur={onBlurEditor}
+                    placeholder={placeholder as string}
+                    disabled={disabled}
+                    {...props}
+                  />
+                );
+
+                // Wrap maxTimeMS field with tooltip in web environment when exceeding limit
+                if (exceedsMaxTimeMSLimit) {
+                  return (
+                    <Tooltip
+                      enabled={true}
+                      open={true}
+                      trigger={({
+                        children,
+                        ...triggerProps
+                      }: React.HTMLProps<HTMLDivElement>) => (
+                        <div {...triggerProps}>
+                          {textInput}
+                          {children}
+                        </div>
+                      )}
+                    >
+                      Operations longer than 5 minutes are not supported in the
+                      web environment
+                    </Tooltip>
+                  );
+                }
+
+                return textInput;
+              }}
+            </WithOptionDefinitionTextInputProps>
+          )}
+        </div>
+        <IconButton
+          type="button"
+          aria-label={`Reset ${fieldLabel}`}
+          title={`Reset ${fieldLabel}`}
+          data-testid={`query-bar-option-${name}-reset-button`}
+          disabled={disabled || !value}
+          onClick={() => onResetField?.(name)}
+          className={fieldResetButtonStyles}
+        >
+          <Icon glyph="Undo" />
+        </IconButton>
       </div>
     </div>
   );
@@ -293,7 +332,11 @@ const ConnectedQueryOption = connect(
       hasError: !field.valid,
     };
   },
-  { onChange: changeField, onUnsafeIntegerReceived: unsafeIntegerReceived }
+  {
+    onChange: changeField,
+    onResetField: resetField,
+    onUnsafeIntegerReceived: unsafeIntegerReceived,
+  }
 )(QueryOption);
 
 export default ConnectedQueryOption;

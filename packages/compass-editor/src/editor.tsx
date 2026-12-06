@@ -635,8 +635,7 @@ type EditorProps = {
   initialJSONFoldAll?: boolean;
   autoFocus?: boolean;
 } & (
-  | { text: string; initialText?: never }
-  | { text?: never; initialText: string }
+  { text: string; initialText?: never } | { text?: never; initialText: string }
 ) &
   Pick<
     React.HTMLProps<HTMLDivElement>,
@@ -812,117 +811,117 @@ const BaseEditor = React.forwardRef<EditorRef, EditorProps>(function BaseEditor(
   const containerRef = useRef<HTMLDivElement>(null);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const editorViewRef = useRef<EditorView>();
-  const [{ height: contentHeight, hasScroll }, setContentHeight] = useState({
+  const [
+    { height: contentHeight, hasScroll, scrollbarHeight },
+    setContentHeight,
+  ] = useState({
     height: 0,
     hasScroll: false,
+    scrollbarHeight: 0,
   });
   const initialJSONFoldAll = useRef(_initialJSONFoldAll);
 
-  useImperativeHandle(
-    ref,
-    () => {
-      return {
-        foldAll() {
-          if (!editorViewRef.current) {
-            return false;
-          }
-          return foldAll(editorViewRef.current);
-        },
-        unfoldAll() {
-          if (!editorViewRef.current) {
-            return false;
-          }
-          return unfoldAll(editorViewRef.current);
-        },
-        copyAll() {
-          if (!editorViewRef.current) {
-            return false;
-          }
-          return copyAll(editorViewRef.current);
-        },
-        prettify() {
-          if (!editorViewRef.current) {
-            return false;
-          }
-          return prettify(editorViewRef.current);
-        },
-        applySnippet(template: string) {
-          if (!editorViewRef.current) {
-            return false;
-          }
-          return applySnippet(editorViewRef.current, template);
-        },
-        focus() {
-          if (!editorViewRef.current) {
-            return false;
-          }
-          editorViewRef.current.focus();
-          return true;
-        },
-        cursorDocEnd() {
-          if (!editorViewRef.current) {
-            return false;
-          }
-          return cursorDocEnd(editorViewRef.current);
-        },
-        startCompletion() {
-          if (!editorViewRef.current) {
-            return false;
-          }
-          return startCompletion(editorViewRef.current);
-        },
-        find(term: string): EditorSearchResult {
-          if (!editorViewRef.current) {
-            return { count: 0, current: 0 };
-          }
-          return setSearchTerm(editorViewRef.current, term);
-        },
-        findNext(): EditorSearchResult {
-          if (!editorViewRef.current) {
-            return { count: 0, current: 0 };
-          }
-          return goToNextMatch(editorViewRef.current);
-        },
-        findPrevious(): EditorSearchResult {
-          if (!editorViewRef.current) {
-            return { count: 0, current: 0 };
-          }
-          return goToPreviousMatch(editorViewRef.current);
-        },
-        clearSearch() {
-          if (!editorViewRef.current) {
-            return;
-          }
-          clearSearchTerm(editorViewRef.current);
-        },
-        scrollSelectionToTop(topMarginPx = 32) {
-          const view = editorViewRef.current;
-          if (!view) {
-            return false;
-          }
-          const pos = view.state.selection.main.head;
-          view.dispatch({
-            effects: EditorView.scrollIntoView(pos, {
-              y: 'start',
-              yMargin: topMarginPx,
-            }),
-          });
-          return true;
-        },
-        get editorContents() {
-          if (!editorViewRef.current) {
-            return null;
-          }
+  useImperativeHandle(ref, () => {
+    return {
+      foldAll() {
+        if (!editorViewRef.current) {
+          return false;
+        }
+        return foldAll(editorViewRef.current);
+      },
+      unfoldAll() {
+        if (!editorViewRef.current) {
+          return false;
+        }
+        return unfoldAll(editorViewRef.current);
+      },
+      copyAll() {
+        if (!editorViewRef.current) {
+          return false;
+        }
+        return copyAll(editorViewRef.current);
+      },
+      prettify() {
+        if (!editorViewRef.current) {
+          return false;
+        }
+        return prettify(editorViewRef.current);
+      },
+      applySnippet(template: string) {
+        if (!editorViewRef.current) {
+          return false;
+        }
+        return applySnippet(editorViewRef.current, template);
+      },
+      focus() {
+        if (!editorViewRef.current) {
+          return false;
+        }
+        editorViewRef.current.focus();
+        return true;
+      },
+      cursorDocEnd() {
+        if (!editorViewRef.current) {
+          return false;
+        }
+        return cursorDocEnd(editorViewRef.current);
+      },
+      startCompletion() {
+        if (!editorViewRef.current) {
+          return false;
+        }
+        return startCompletion(editorViewRef.current);
+      },
+      find(term: string): EditorSearchResult {
+        if (!editorViewRef.current) {
+          return { count: 0, current: 0 };
+        }
+        return setSearchTerm(editorViewRef.current, term);
+      },
+      findNext(): EditorSearchResult {
+        if (!editorViewRef.current) {
+          return { count: 0, current: 0 };
+        }
+        return goToNextMatch(editorViewRef.current);
+      },
+      findPrevious(): EditorSearchResult {
+        if (!editorViewRef.current) {
+          return { count: 0, current: 0 };
+        }
+        return goToPreviousMatch(editorViewRef.current);
+      },
+      clearSearch() {
+        if (!editorViewRef.current) {
+          return;
+        }
+        clearSearchTerm(editorViewRef.current);
+      },
+      scrollSelectionToTop(topMarginPx = 32) {
+        const view = editorViewRef.current;
+        if (!view) {
+          return false;
+        }
+        const pos = view.state.selection.main.head;
+        view.dispatch({
+          effects: EditorView.scrollIntoView(pos, {
+            y: 'start',
+            yMargin: topMarginPx,
+          }),
+        });
+        return true;
+      },
+      get editorContents() {
+        if (!editorViewRef.current) {
+          return null;
+        }
 
-          return getEditorContents(editorViewRef.current);
-        },
-        get editor() {
-          return editorViewRef.current ?? null;
-        },
-      };
-    },
-    []
-  );
+        return getEditorContents(editorViewRef.current);
+      },
+      get editor() {
+        return editorViewRef.current ?? null;
+      },
+    };
+  }, []);
 
   const languageExtension = useCodemirrorExtensionCompartment(
     () => {
@@ -1067,15 +1066,28 @@ const BaseEditor = React.forwardRef<EditorRef, EditorProps>(function BaseEditor(
   const updateEditorContentHeight = useCallback(() => {
     editorViewRef.current?.requestMeasure({
       read(view) {
+        const hasHorizontalScroll =
+          view.scrollDOM.scrollWidth > view.scrollDOM.clientWidth;
+        const measuredScrollbarHeight = hasHorizontalScroll
+          ? Math.max(
+              10,
+              view.scrollDOM.offsetHeight - view.scrollDOM.clientHeight
+            )
+          : 0;
         return [
           view.contentHeight,
-          view.scrollDOM.scrollWidth > view.scrollDOM.clientWidth,
+          hasHorizontalScroll,
+          measuredScrollbarHeight,
         ] as const;
       },
-      write([height, hasScroll]) {
+      write([height, hasScroll, scrollbarHeight]) {
         setContentHeight((state) => {
-          if (height !== state.height || hasScroll !== state.hasScroll) {
-            return { height, hasScroll };
+          if (
+            height !== state.height ||
+            hasScroll !== state.hasScroll ||
+            scrollbarHeight !== state.scrollbarHeight
+          ) {
+            return { height, hasScroll, scrollbarHeight };
           }
           return state;
         });
@@ -1314,13 +1326,21 @@ const BaseEditor = React.forwardRef<EditorRef, EditorProps>(function BaseEditor(
   // every character input in worst case scenarios
   useLayoutEffect(() => {
     if (containerRef.current) {
-      const scrollHeight = hasScroll && showScroll ? 10 : 0;
+      const scrollHeight =
+        hasScroll && showScroll ? Math.max(10, scrollbarHeight) : 0;
       const height =
         Math.min(contentHeight, (maxLines ?? Infinity) * lineHeight) +
         scrollHeight;
       containerRef.current.style.height = `${height}px`;
     }
-  }, [maxLines, contentHeight, hasScroll, lineHeight, showScroll]);
+  }, [
+    maxLines,
+    contentHeight,
+    hasScroll,
+    scrollbarHeight,
+    lineHeight,
+    showScroll,
+  ]);
 
   const autoFocusRef = useRef(autoFocus);
 
@@ -1372,10 +1392,10 @@ function isTopNode(node?: any): boolean {
   return !node
     ? true
     : node.name === 'Array' || node.name === 'Property'
-    ? false
-    : node.name === 'JsonText'
-    ? true
-    : isTopNode(node.parent);
+      ? false
+      : node.name === 'JsonText'
+        ? true
+        : isTopNode(node.parent);
 }
 
 const applySnippet = (editor: EditorView, template: string): boolean => {
@@ -1505,7 +1525,7 @@ const InlineEditor = React.forwardRef<EditorRef, InlineEditorProps>(
         showFoldGutter={false}
         showLineNumbers={false}
         showAnnotationsGutter={Boolean(showAnnotationsGutter)}
-        showScroll={false}
+        showScroll={true}
         highlightActiveLine={false}
         className={cx(
           !darkMode && !props.disabled && inlineStylesLightMode,
@@ -1577,64 +1597,56 @@ const MultilineEditor = React.forwardRef<EditorRef, MultilineEditorProps>(
 
     const onCopyRef = useCurrentValueRef(onCopy);
 
-    useImperativeHandle(
-      ref,
-      () => {
-        return {
-          foldAll() {
-            return editorRef.current?.foldAll() ?? false;
-          },
-          unfoldAll() {
-            return editorRef.current?.unfoldAll() ?? false;
-          },
-          copyAll() {
-            onCopyRef.current?.();
-            return editorRef.current?.copyAll() ?? false;
-          },
-          prettify() {
-            return editorRef.current?.prettify() ?? false;
-          },
-          focus() {
-            return editorRef.current?.focus() ?? false;
-          },
-          applySnippet(template: string) {
-            return editorRef.current?.applySnippet(template) ?? false;
-          },
-          cursorDocEnd() {
-            return editorRef.current?.cursorDocEnd() ?? false;
-          },
-          startCompletion() {
-            return editorRef.current?.startCompletion() ?? false;
-          },
-          find(term: string): EditorSearchResult {
-            return editorRef.current?.find(term) ?? { count: 0, current: 0 };
-          },
-          findNext(): EditorSearchResult {
-            return editorRef.current?.findNext() ?? { count: 0, current: 0 };
-          },
-          findPrevious(): EditorSearchResult {
-            return (
-              editorRef.current?.findPrevious() ?? { count: 0, current: 0 }
-            );
-          },
-          clearSearch() {
-            editorRef.current?.clearSearch();
-          },
-          scrollSelectionToTop(topMarginPx?: number) {
-            return (
-              editorRef.current?.scrollSelectionToTop(topMarginPx) ?? false
-            );
-          },
-          get editorContents() {
-            return editorRef.current?.editorContents ?? null;
-          },
-          get editor() {
-            return editorRef.current?.editor ?? null;
-          },
-        };
-      },
-      []
-    );
+    useImperativeHandle(ref, () => {
+      return {
+        foldAll() {
+          return editorRef.current?.foldAll() ?? false;
+        },
+        unfoldAll() {
+          return editorRef.current?.unfoldAll() ?? false;
+        },
+        copyAll() {
+          onCopyRef.current?.();
+          return editorRef.current?.copyAll() ?? false;
+        },
+        prettify() {
+          return editorRef.current?.prettify() ?? false;
+        },
+        focus() {
+          return editorRef.current?.focus() ?? false;
+        },
+        applySnippet(template: string) {
+          return editorRef.current?.applySnippet(template) ?? false;
+        },
+        cursorDocEnd() {
+          return editorRef.current?.cursorDocEnd() ?? false;
+        },
+        startCompletion() {
+          return editorRef.current?.startCompletion() ?? false;
+        },
+        find(term: string): EditorSearchResult {
+          return editorRef.current?.find(term) ?? { count: 0, current: 0 };
+        },
+        findNext(): EditorSearchResult {
+          return editorRef.current?.findNext() ?? { count: 0, current: 0 };
+        },
+        findPrevious(): EditorSearchResult {
+          return editorRef.current?.findPrevious() ?? { count: 0, current: 0 };
+        },
+        clearSearch() {
+          editorRef.current?.clearSearch();
+        },
+        scrollSelectionToTop(topMarginPx?: number) {
+          return editorRef.current?.scrollSelectionToTop(topMarginPx) ?? false;
+        },
+        get editorContents() {
+          return editorRef.current?.editorContents ?? null;
+        },
+        get editor() {
+          return editorRef.current?.editor ?? null;
+        },
+      };
+    }, []);
 
     const hasCustomActions = customActions && customActions.length > 0;
     const hasActions = copyable || formattable || hasCustomActions;

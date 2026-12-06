@@ -23,6 +23,7 @@ import {
   createElectronRecentQueryStorage,
 } from '@mongodb-js/my-queries-storage/electron';
 import { createNoopTrack } from '@mongodb-js/compass-telemetry/provider';
+import { getCodemirrorEditorValue } from '@mongodb-js/compass-editor';
 import { Provider } from '../stores/context';
 import { configureStore } from '../stores/query-bar-store';
 import type { QueryBarExtraArgs, RootState } from '../stores/query-bar-store';
@@ -455,6 +456,70 @@ describe('QueryBar Component', function () {
       expect(
         applyButton.ownerDocument.activeElement === screen.getByRole('textbox')
       ).to.equal(true);
+    });
+  });
+
+  describe('per-field icon reset buttons', function () {
+    it('renders an icon-only reset button for each field while keeping the global Reset text button', async function () {
+      const fields = await mapQueryToFormFields(preferences.getPreferences(), {
+        ...DEFAULT_FIELD_VALUES,
+        filter: { a: 1 },
+        project: { a: 1 },
+        sort: { a: -1 },
+        skip: 5,
+      });
+
+      renderQueryBar(
+        {
+          expanded: true,
+          onApply: onApplySpy,
+          onReset: onResetSpy,
+        },
+        { fields }
+      );
+
+      // Global Reset button keeps its "Reset" text
+      const globalResetButton = screen.getByTestId(
+        'query-bar-reset-filter-button'
+      );
+      expect(globalResetButton).to.have.text('Reset');
+
+      const filterReset = screen.getByTestId(
+        'query-bar-option-filter-reset-button'
+      );
+      const projectReset = screen.getByTestId(
+        'query-bar-option-project-reset-button'
+      );
+      const limitReset = screen.getByTestId(
+        'query-bar-option-limit-reset-button'
+      );
+
+      expect(filterReset).to.have.text('');
+      expect(filterReset).to.not.have.attribute('aria-disabled', 'true');
+      expect(projectReset).to.not.have.attribute('aria-disabled', 'true');
+      expect(limitReset).to.have.attribute('aria-disabled', 'true');
+
+      userEvent.click(projectReset);
+
+      await waitFor(() => {
+        expect(
+          getCodemirrorEditorValue(
+            screen.getByTestId('query-bar-option-project-input')
+          )
+        ).to.equal('');
+      });
+
+      // Other fields stay intact
+      expect(
+        getCodemirrorEditorValue(
+          screen.getByTestId('query-bar-option-filter-input')
+        )
+      ).to.contain('a: 1');
+      expect(
+        (screen.getByTestId('query-bar-option-skip-input') as HTMLInputElement)
+          .value
+      ).to.equal('5');
+      expect(onResetSpy).to.not.have.been.called;
     });
   });
 

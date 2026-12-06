@@ -447,7 +447,7 @@ describe('store', function () {
         return dataService.deleteMany('compass-crud.test', {});
       });
 
-      it('copies the full document rather than the projected fields', async function () {
+      it('copies only the projected fields shown rather than fetching the full document', async function () {
         await dataService.insertOne('compass-crud.test', {
           _id: 'projected-copy',
           name: 'visible',
@@ -460,17 +460,8 @@ describe('store', function () {
         );
 
         expect(mockCopyToClipboard).to.have.been.calledOnceWithExactly(
-          '{\n  "_id": "projected-copy",\n  "name": "visible",\n  "secret": "hidden"\n}'
+          '{\n  "_id": "projected-copy",\n  "name": "visible"\n}'
         );
-      });
-
-      it('does not copy a partial document when the full one cannot be loaded', async function () {
-        await store.copyToClipboard(
-          new HadronDocument({ _id: 'not-in-collection', name: 'visible' }),
-          'ejson'
-        );
-
-        expect(mockCopyToClipboard).to.not.have.been.called;
       });
     });
   });
@@ -2173,6 +2164,36 @@ describe('store', function () {
           await store.refreshDocuments();
 
           expect(store.state.docs?.some((doc) => doc.expanded)).to.equal(false);
+        });
+
+        it('preserves individually expanded documents and nested fields across refreshDocuments', async function () {
+          await dataService.insertOne('compass-crud.test', {
+            _id: 'nested-doc',
+            nested: { a: 1, deep: { b: 2 } },
+            otherNested: { c: 3 },
+          });
+          await store.refreshDocuments();
+
+          const firstDoc = store.state.docs[0];
+          const nestedDoc = store.state.docs.find(
+            (doc) => doc.getId() === 'nested-doc'
+          )!;
+          firstDoc.expand();
+          nestedDoc.get('nested')?.expand(false);
+
+          await store.refreshDocuments();
+
+          const refreshedFirst = store.state.docs[0];
+          const refreshedNested = store.state.docs.find(
+            (doc) => doc.getId() === 'nested-doc'
+          )!;
+          expect(refreshedFirst.expanded).to.equal(true);
+          expect(refreshedNested.expanded).to.equal(false);
+          expect(refreshedNested.get('nested')?.expanded).to.equal(true);
+          expect(refreshedNested.get('nested')?.get('deep')?.expanded).to.equal(
+            false
+          );
+          expect(refreshedNested.get('otherNested')?.expanded).to.equal(false);
         });
 
         it('uses the sort order from preferences', async function () {

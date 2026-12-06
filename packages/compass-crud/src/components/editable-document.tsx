@@ -152,7 +152,9 @@ export type EditableDocumentProps = {
   updateDocument?: CrudActions['updateDocument'];
   openInsertDocumentDialog?: CrudActions['openInsertDocumentDialog'];
   openUpdateDocumentModal?: CrudActions['openUpdateDocumentModal'];
-  copyToClipboard?: CrudActions['copyToClipboard'];
+  copyToClipboard?: (
+    ...args: Parameters<CrudActions['copyToClipboard']>
+  ) => void;
   onUpdateQuery?: (field: string, value: unknown) => void;
   query?: Record<string, unknown>;
 };

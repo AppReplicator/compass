@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@mongodb-js/testing-library-compass';
 import { setCodemirrorEditorValue } from '@mongodb-js/compass-editor';
-import HadronDocument from 'hadron-document';
+import HadronDocument from '@mongodb-js/hadron-document';
 import { ObjectId } from 'bson';
 import UpdateDocumentModal from './update-document-modal';
 

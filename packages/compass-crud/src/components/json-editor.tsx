@@ -138,7 +138,9 @@ export type JSONEditorProps = {
   removeDocument?: CrudActions['removeDocument'];
   replaceDocument?: CrudActions['replaceDocument'];
   updateDocument?: CrudActions['updateDocument'];
-  copyToClipboard?: CrudActions['copyToClipboard'];
+  copyToClipboard?: (
+    ...args: Parameters<CrudActions['copyToClipboard']>
+  ) => void;
   openInsertDocumentDialog?: CrudActions['openInsertDocumentDialog'];
   openUpdateDocumentModal?: CrudActions['openUpdateDocumentModal'];
   // With a projection the document is partial, so saving must update only the

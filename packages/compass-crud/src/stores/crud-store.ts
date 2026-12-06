@@ -114,6 +114,83 @@ export type DocumentView = (typeof DOCUMENT_VIEWS)[number];
 
 export type InsertDocumentView = 'list' | 'json' | 'shell';
 
+type DocumentExpansionSnapshot = {
+  docExpanded: boolean;
+  expandedPaths: Set<string>;
+  hasCollapsedExpandable: boolean;
+};
+
+function getDocumentExpansionKey(doc: Document, index: number): string {
+  const id = doc.getId();
+  return id !== undefined ? `id:${EJSON.stringify(id)}` : `idx:${index}`;
+}
+
+function collectElementExpansionState(
+  elements: Iterable<Element>,
+  parentPath: string[],
+  expandedPaths: Set<string>
+): boolean {
+  let hasCollapsedExpandable = false;
+  for (const element of elements) {
+    if (!element.elements) {
+      continue;
+    }
+    const path = [...parentPath, String(element.currentKey)];
+    if (element.expanded) {
+      expandedPaths.add(JSON.stringify(path));
+      if (collectElementExpansionState(element.elements, path, expandedPaths)) {
+        hasCollapsedExpandable = true;
+      }
+    } else {
+      hasCollapsedExpandable = true;
+    }
+  }
+  return hasCollapsedExpandable;
+}
+
+function captureDocumentExpansion(doc: Document): DocumentExpansionSnapshot {
+  const expandedPaths = new Set<string>();
+  const hasCollapsedExpandable = collectElementExpansionState(
+    doc.elements,
+    [],
+    expandedPaths
+  );
+  return {
+    docExpanded: doc.expanded,
+    expandedPaths,
+    hasCollapsedExpandable,
+  };
+}
+
+function restoreElementExpansion(
+  elements: Iterable<Element>,
+  parentPath: string[],
+  expandedPaths: Set<string>
+): void {
+  for (const element of elements) {
+    if (!element.elements) {
+      continue;
+    }
+    const path = [...parentPath, String(element.currentKey)];
+    if (expandedPaths.has(JSON.stringify(path))) {
+      element.expand(false);
+      restoreElementExpansion(element.elements, path, expandedPaths);
+    }
+  }
+}
+
+function restoreDocumentExpansion(
+  doc: Document,
+  snapshot: DocumentExpansionSnapshot
+): void {
+  if (snapshot.docExpanded && !snapshot.hasCollapsedExpandable) {
+    doc.expand();
+    return;
+  }
+  doc.expanded = snapshot.docExpanded;
+  restoreElementExpansion(doc.elements, [], snapshot.expandedPaths);
+}
+
 const INITIAL_BULK_UPDATE_TEXT = `{
   $set: {
 
@@ -416,6 +493,7 @@ class CrudStoreImpl
   queryBar: QueryBarService;
   collectionModel: Collection;
   insertViewRequestId = 0;
+  expandedStateByDocKey = new Map<string, DocumentExpansionSnapshot>();
 
   constructor(
     options: CrudStoreOptions & CrudStoreActionsOptions,
@@ -611,7 +689,7 @@ class CrudStoreImpl
    */
   async resolveFullDocumentForAction(
     doc: BSONObject,
-    actionLabel: 'copy' | 'clone'
+    actionLabel: 'clone'
   ): Promise<BSONObject | null> {
     if (isEmpty(this.queryBar.getLastAppliedQuery('crud')?.project)) {
       return doc;
@@ -635,15 +713,7 @@ class CrudStoreImpl
       { mode: this.modeForTelemetry(), format },
       this.connectionInfoRef.current
     );
-    const visibleDoc = doc.generateObject();
-    const fullDoc = await this.resolveFullDocumentForAction(visibleDoc, 'copy');
-    if (!fullDoc) {
-      return;
-    }
-    const docToCopy =
-      fullDoc === visibleDoc ? doc : new HadronDocument(fullDoc);
-    const str =
-      format === 'ejson' ? docToCopy.toEJSON() : docToCopy.toShellSyntax();
+    const str = format === 'ejson' ? doc.toEJSON() : doc.toShellSyntax();
     await navigator.clipboard.writeText(str);
   }
 
@@ -804,9 +874,7 @@ class CrudStoreImpl
           ? [...this.state.docs]
           : this.state.docs;
         const newDoc = new HadronDocument(d);
-        if (this.state.allDocumentsExpanded) {
-          newDoc.expand();
-        }
+        this.applyReplacementDocumentExpansion(doc, newDoc, index);
         newDocs?.splice(index, 1, newDoc);
         this.setState({
           docs: newDocs,
@@ -909,9 +977,7 @@ class CrudStoreImpl
           ? [...this.state.docs]
           : this.state.docs;
         const newDoc = new HadronDocument(d);
-        if (this.state.allDocumentsExpanded) {
-          newDoc.expand();
-        }
+        this.applyReplacementDocumentExpansion(doc, newDoc, index);
         newDocs?.splice(index, 1, newDoc);
         this.setState({
           docs: newDocs,
@@ -1037,6 +1103,7 @@ class CrudStoreImpl
       error = err;
     }
 
+    this.saveDocumentsExpansion();
     this.applyDocumentsExpansion(documents);
     const length = error ? 0 : documents.length;
     this.setState({
@@ -1777,21 +1844,68 @@ class CrudStoreImpl
    * The view has changed.
    */
   expandAllDocuments() {
+    this.expandedStateByDocKey.clear();
     this.state.docs?.forEach((doc) => !doc.expanded && doc.expand());
     this.setState({ allDocumentsExpanded: true });
   }
 
   collapseAllDocuments() {
+    this.expandedStateByDocKey.clear();
     this.state.docs?.forEach((doc) => doc.expanded && doc.collapse());
     this.setState({ allDocumentsExpanded: false });
+  }
+
+  saveDocumentsExpansion() {
+    if (this.expandedStateByDocKey.size > 2000) {
+      this.expandedStateByDocKey.clear();
+    }
+    this.state.docs?.forEach((doc, index) => {
+      const key = getDocumentExpansionKey(doc, index);
+      const snapshot = captureDocumentExpansion(doc);
+      if (
+        snapshot.docExpanded ||
+        snapshot.expandedPaths.size > 0 ||
+        this.state.allDocumentsExpanded
+      ) {
+        this.expandedStateByDocKey.set(key, snapshot);
+      } else {
+        this.expandedStateByDocKey.delete(key);
+      }
+    });
+  }
+
+  applyReplacementDocumentExpansion(
+    previousDoc: Document,
+    newDoc: Document,
+    index: number
+  ) {
+    const snapshot = captureDocumentExpansion(previousDoc);
+    const key = getDocumentExpansionKey(newDoc, index);
+    if (
+      snapshot.docExpanded ||
+      snapshot.expandedPaths.size > 0 ||
+      this.state.allDocumentsExpanded
+    ) {
+      this.expandedStateByDocKey.set(key, snapshot);
+      restoreDocumentExpansion(newDoc, snapshot);
+    } else {
+      this.expandedStateByDocKey.delete(key);
+    }
   }
 
   // Runs before the documents are put into state so that they mount already
   // expanded instead of rendering folded and then unfolding.
   applyDocumentsExpansion(docs: Document[]) {
-    if (this.state.allDocumentsExpanded) {
-      docs.forEach((doc) => doc.expand());
-    }
+    docs.forEach((doc, index) => {
+      const snapshot = this.expandedStateByDocKey.get(
+        getDocumentExpansionKey(doc, index)
+      );
+      if (snapshot) {
+        restoreDocumentExpansion(doc, snapshot);
+      } else if (this.state.allDocumentsExpanded) {
+        doc.expand();
+      }
+    });
   }
 
   viewChanged(view: DocumentView) {
@@ -2096,6 +2210,7 @@ class CrudStoreImpl
 
     try {
       const [shardKeys, docs] = await Promise.all(promises);
+      this.saveDocumentsExpansion();
       this.applyDocumentsExpansion(docs);
 
       Object.assign(stateChanges, {
