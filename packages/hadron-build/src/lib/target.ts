@@ -157,6 +157,7 @@ class Target {
   resourcesAppDir!: string;
   app_archive_name?: string;
   createInstaller!: () => Promise<void>;
+  skipMsi: boolean;
 
   // Windows
   windows_setup_filename?: string;
@@ -224,6 +225,8 @@ class Target {
     });
 
     this.distribution = opts.distribution as string;
+    this.skipMsi =
+      Boolean(opts.skipMsi) || process.env.HADRON_SKIP_MSI === 'true';
 
     const distOpts = _.defaults(
       {
@@ -445,8 +448,10 @@ class Target {
 
     this.windows_setup_label =
       this.windows_setup_filename = `${this.id}-${this.version}-${this.platform}-${this.arch}.exe`;
-    this.windows_msi_label =
-      this.windows_msi_filename = `${this.id}-${this.version}-${this.platform}-${this.arch}.msi`;
+    if (!this.skipMsi) {
+      this.windows_msi_label =
+        this.windows_msi_filename = `${this.id}-${this.version}-${this.platform}-${this.arch}.msi`;
+    }
     this.windows_zip_label =
       this.windows_zip_filename = `${this.id}-${this.version}-${this.platform}-${this.arch}.zip`;
     this.windows_releases_label =
@@ -465,11 +470,15 @@ class Target {
         path: this.dest(this.windows_setup_label),
         downloadCenter: true,
       },
-      {
-        name: this.windows_msi_label,
-        path: this.dest(this.windows_msi_label),
-        downloadCenter: true,
-      },
+      ...(!this.skipMsi && this.windows_msi_label
+        ? [
+            {
+              name: this.windows_msi_label,
+              path: this.dest(this.windows_msi_label),
+              downloadCenter: true,
+            },
+          ]
+        : []),
       {
         name: this.windows_zip_label,
         path: this.dest(this.windows_zip_label),
@@ -567,44 +576,49 @@ class Target {
         this.dest(this.windows_releases_label)
       );
 
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { MSICreator } = require('@mongodb-js/electron-wix-msi');
+      if (!this.skipMsi && this.windows_msi_label) {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { MSICreator } = require('@mongodb-js/electron-wix-msi');
 
-      const msiCreator = new MSICreator({
-        appDirectory: this.appPath,
-        outputDirectory: this.packagerOptions.out,
-        exe: this.packagerOptions.name,
-        name: this.productName,
-        // NOTE: falling back to author would result in MongoDB Inc
-        shortcutFolderName: this.shortcutFolderName || this.author,
-        shortcutName: this.productName,
-        description: this.description,
-        manufacturer: this.author,
-        version: windowsInstallerVersion(this.installerVersion || this.version),
-        programFilesFolderName: this.programFilesFolderName || this.productName,
-        appUserModelId: this.bundleId,
-        upgradeCode: this.upgradeCode,
-        arch: 'x64',
-        extensions: ['WixUtilExtension'],
-        ui: {
-          chooseDirectory: true,
-          images: {
-            background: this.src(platformSettings.background),
-            banner: this.src(platformSettings.banner),
+        const msiCreator = new MSICreator({
+          appDirectory: this.appPath,
+          outputDirectory: this.packagerOptions.out,
+          exe: this.packagerOptions.name,
+          name: this.productName,
+          // NOTE: falling back to author would result in MongoDB Inc
+          shortcutFolderName: this.shortcutFolderName || this.author,
+          shortcutName: this.productName,
+          description: this.description,
+          manufacturer: this.author,
+          version: windowsInstallerVersion(
+            this.installerVersion || this.version
+          ),
+          programFilesFolderName:
+            this.programFilesFolderName || this.productName,
+          appUserModelId: this.bundleId,
+          upgradeCode: this.upgradeCode,
+          arch: 'x64',
+          extensions: ['WixUtilExtension'],
+          ui: {
+            chooseDirectory: true,
+            images: {
+              background: this.src(platformSettings.background),
+              banner: this.src(platformSettings.banner),
+            },
           },
-        },
-      });
+        });
 
-      await msiCreator.create();
-      await msiCreator.compile();
+        await msiCreator.create();
+        await msiCreator.compile();
 
-      // sign the MSI
-      await sign(this.dest(this.packagerOptions.name + '.msi'));
+        // sign the MSI
+        await sign(this.dest(this.packagerOptions.name + '.msi'));
 
-      await fs.rename(
-        this.dest(this.packagerOptions.name + '.msi'),
-        this.dest(this.windows_msi_label)
-      );
+        await fs.rename(
+          this.dest(this.packagerOptions.name + '.msi'),
+          this.dest(this.windows_msi_label)
+        );
+      }
 
       // sign the nupkg
       await sign(this.dest(this.windows_nupkg_full_filename));

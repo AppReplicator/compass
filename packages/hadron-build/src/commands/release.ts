@@ -34,6 +34,11 @@ function buildReleaseCommandOptions(yargs: Argv) {
       default: false,
       type: 'boolean' as const,
     },
+    skip_msi: {
+      description: 'Skip Windows MSI installer generation',
+      default: false,
+      type: 'boolean' as const,
+    },
     no_asar: {
       description: 'Do not package application source to .asar bundle',
       default: false,
@@ -378,7 +383,9 @@ export const runReleaseCommand = async (
 ): Promise<Target> => {
   cli.argv = argv;
 
-  const target = new Target(argv.dir);
+  const target = new Target(argv.dir, {
+    skipMsi: process.env.HADRON_SKIP_MSI === 'true' || argv.skip_msi,
+  });
 
   cli.debug(`Building distribution: ${target.distribution}`);
 

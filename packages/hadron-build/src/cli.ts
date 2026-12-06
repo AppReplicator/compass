@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import './lib/patch-yauzl';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import createCLI from 'mongodb-js-cli';
@@ -27,4 +28,11 @@ const yargsInstance = yargs(hideBin(process.argv))
     yargsInstance.showHelp();
   });
 
-cli.debug('parsed argv', yargsInstance.argv);
+void yargsInstance.parseAsync().then(
+  (argv) => {
+    cli.debug('parsed argv', argv);
+  },
+  (err: unknown) => {
+    cli.abortIfError(err as Error);
+  }
+);

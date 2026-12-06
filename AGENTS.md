@@ -255,3 +255,7 @@ Avoid adding new props or configuration options to a shared component to satisfy
 ## Commits and pull requests
 
 When drafting git commit messages or GitHub pull requests for this repository, follow the conventions described in `COMMIT_MESSAGES.md`.
+
+## Desktop builds
+
+- When asked for a Windows desktop build, only the `.exe` build is needed — `.msi` and `.msix` installers are not required (pass `HADRON_SKIP_MSI=true` / `--skip_msi`).

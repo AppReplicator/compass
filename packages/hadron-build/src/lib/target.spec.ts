@@ -356,5 +356,22 @@ describe('target', function () {
       expect(target).to.have.property('isolated', true);
       expect(target).to.have.property('version', '1.2.3');
     });
+
+    it('omits the MSI asset when HADRON_SKIP_MSI=true', function () {
+      process.env.HADRON_SKIP_MSI = 'true';
+      const target = getTarget({
+        platform: 'win32',
+        arch: 'x64',
+        version: '1.2.0',
+      });
+      expect(target.skipMsi).to.equal(true);
+      expect(target.windows_msi_filename).to.equal(undefined);
+      expect(
+        target.assets.some((asset) => asset.name.endsWith('.msi'))
+      ).to.equal(false);
+      expect(
+        target.assets.some((asset) => asset.name.endsWith('.exe'))
+      ).to.equal(true);
+    });
   });
 });

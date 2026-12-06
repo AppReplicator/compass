@@ -58,8 +58,9 @@ This document tracks all behavioral and UI customizations in this fork relative 
 
 - **Window Manager Dev Startup** (uncommitted):
   - `packages/compass/src/main/window-manager.ts`: Adds a 2-second fallback timer in `showWindowWhenReady` and runs `installDevtools` asynchronously with a 3-second timeout so slow DevTools installation does not block window creation.
-- **Windows Build & E2E** (`c893c0ea11`, `f8fbe73828`, `5149a37e14`, `5b0b9d19a7`, `336ec42ee6`):
-  - `packages/hadron-build/src/lib/target.ts`: Makes Windows installer signing conditional on signing credentials.
+- **Windows Build & E2E** (`c893c0ea11`, `f8fbe73828`, `5149a37e14`, `5b0b9d19a7`, `336ec42ee6`, + local):
+  - `packages/hadron-build/src/lib/target.ts` & `src/commands/release.ts`: Makes Windows installer signing conditional on signing credentials, and supports skipping `.msi` generation via `HADRON_SKIP_MSI=true` / `--skip_msi` (desktop builds only need `.exe`; `.msi` and `.msix` are not required).
+  - `packages/hadron-build/src/lib/patch-yauzl.ts`, `src/cli.ts` & `src/index.ts`: Works around a Node 26 `fd-slicer` stall during `electron-packager` zip extraction (`yauzl.fromBuffer` for archives <= 512 MiB) and awaits `yargsInstance.parseAsync()` in the CLI.
   - `packages/compass-e2e-tests/`: Added `tests/update-document-modal.test.ts` and Windows shell `npm compile` fix in `helpers/compass.ts`.
 - **Local Dev Untracked Files**:
   - `run-compass-dev.bat`: Convenience batch script to launch Electron dev mode on Windows (`HADRON_DISTRIBUTION=compass`).
