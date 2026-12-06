@@ -61,11 +61,14 @@ export {
   useConnectionInfoRefForId,
   useConnectionsList,
   useConnectionsListRef,
+  useFolders,
   connectionsLocator,
   useConnectionsListLoadingStatus,
 } from './stores/store-context';
 
 export type { ConnectionsService } from './stores/store-context';
+
+export { validateFolderName } from './stores/connections-store-redux';
 
 export { useConnectionSupports } from './hooks/use-connection-supports';
 

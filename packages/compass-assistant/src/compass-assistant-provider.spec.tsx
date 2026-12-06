@@ -9,6 +9,7 @@ import {
 } from '@mongodb-js/testing-library-compass';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import type { UIMessageChunk } from 'ai';
 
 import {
   DrawerAnchor,
@@ -36,6 +37,7 @@ import {
   createBrokenTransport,
   createChat,
   createMockChat,
+  typeInComposer,
 } from '../test/utils';
 import {
   AssistantGlobalStateProvider,
@@ -448,10 +450,9 @@ describe('CompassAssistantProvider', function () {
 
       await renderOpenAssistantDrawer({ chat: mockChat });
 
-      const input = screen.getByPlaceholderText('Ask a question');
       const sendButton = screen.getByLabelText('Send message');
 
-      userEvent.type(input, 'Hello assistant');
+      typeInComposer('Hello assistant');
       userEvent.click(sendButton);
 
       await waitFor(() => {
@@ -477,10 +478,9 @@ describe('CompassAssistantProvider', function () {
 
       await renderOpenAssistantDrawer({ chat: mockChat });
 
-      const input = screen.getByPlaceholderText('Ask a question');
       const sendButton = screen.getByLabelText('Send message');
 
-      userEvent.type(input, 'Hello assistant');
+      typeInComposer('Hello assistant');
       userEvent.click(sendButton);
 
       await waitFor(() => {
@@ -521,10 +521,7 @@ describe('CompassAssistantProvider', function () {
       await renderOpenAssistantDrawer({ chat: mockChat });
 
       for (let i = 0; i < 2; i++) {
-        userEvent.type(
-          screen.getByPlaceholderText('Ask a question'),
-          `Hello assistant! (${i})`
-        );
+        typeInComposer(`Hello assistant! (${i})`);
         userEvent.click(await screen.findByLabelText('Send message'));
 
         await waitFor(() => {
@@ -567,10 +564,7 @@ describe('CompassAssistantProvider', function () {
       sendMessageSpy.resetHistory();
       mockChat.messages = [];
 
-      userEvent.type(
-        screen.getByPlaceholderText('Ask a question'),
-        'How about now?'
-      );
+      typeInComposer('How about now?');
 
       userEvent.click(await screen.findByLabelText('Send message'));
 
@@ -620,10 +614,7 @@ describe('CompassAssistantProvider', function () {
 
       await renderOpenAssistantDrawer({ chat, atlastAiService });
 
-      userEvent.type(
-        screen.getByPlaceholderText('Ask a question'),
-        'Hello assistant!'
-      );
+      typeInComposer('Hello assistant!');
       userEvent.click(screen.getByLabelText('Send message'));
 
       await waitFor(() => {
@@ -668,10 +659,9 @@ describe('CompassAssistantProvider', function () {
         pipeline,
       });
 
-      const input = screen.getByPlaceholderText('Ask a question');
       const sendButton = screen.getByLabelText('Send message');
 
-      userEvent.type(input, 'Hello assistant');
+      typeInComposer('Hello assistant');
       userEvent.click(sendButton);
 
       await waitFor(() => {
@@ -720,10 +710,7 @@ describe('CompassAssistantProvider', function () {
         trackUsageStatistics: false,
       });
 
-      userEvent.type(
-        screen.getByPlaceholderText('Ask a question'),
-        'Hello assistant'
-      );
+      typeInComposer('Hello assistant');
       userEvent.click(screen.getByLabelText('Send message'));
 
       await waitFor(() => {
@@ -770,10 +757,9 @@ describe('CompassAssistantProvider', function () {
         pipeline,
       });
 
-      const input = screen.getByPlaceholderText('Ask a question');
       const sendButton = screen.getByLabelText('Send message');
 
-      userEvent.type(input, 'Hello assistant');
+      typeInComposer('Hello assistant');
       userEvent.click(sendButton);
 
       await waitFor(() => {
@@ -845,10 +831,9 @@ describe('CompassAssistantProvider', function () {
         currentTab: 'Aggregations',
       });
 
-      const input = screen.getByPlaceholderText('Ask a question');
       const sendButton = screen.getByLabelText('Send message');
 
-      userEvent.type(input, 'Hello assistant');
+      typeInComposer('Hello assistant');
       userEvent.click(sendButton);
 
       await waitFor(() => {
@@ -931,10 +916,9 @@ describe('CompassAssistantProvider', function () {
         activeWorkspace,
       });
 
-      const input = screen.getByPlaceholderText('Ask a question');
       const sendButton = screen.getByLabelText('Send message');
 
-      userEvent.type(input, 'Hello assistant');
+      typeInComposer('Hello assistant');
       userEvent.click(sendButton);
 
       await waitFor(() => {
@@ -1003,10 +987,9 @@ describe('CompassAssistantProvider', function () {
         maxTimeMS: 5000,
       });
 
-      const input = screen.getByPlaceholderText('Ask a question');
       const sendButton = screen.getByLabelText('Send message');
 
-      userEvent.type(input, 'Hello assistant');
+      typeInComposer('Hello assistant');
       userEvent.click(sendButton);
 
       await waitFor(() => {
@@ -1045,10 +1028,7 @@ describe('CompassAssistantProvider', function () {
         });
 
         // Send a message
-        userEvent.type(
-          screen.getByPlaceholderText('Ask a question'),
-          'Hello assistant!'
-        );
+        typeInComposer('Hello assistant!');
         userEvent.click(screen.getByLabelText('Send message'));
 
         await waitFor(() => {
@@ -1078,10 +1058,7 @@ describe('CompassAssistantProvider', function () {
         });
         const { track } = await renderOpenAssistantDrawer({ chat });
 
-        userEvent.type(
-          screen.getByPlaceholderText('Ask a question'),
-          'Hello assistant!'
-        );
+        typeInComposer('Hello assistant!');
         userEvent.click(screen.getByLabelText('Send message'));
 
         await waitFor(() => {
@@ -1141,10 +1118,7 @@ describe('CompassAssistantProvider', function () {
 
         expect(screen.queryByTestId('assistant-clear-chat')).to.not.exist;
 
-        userEvent.type(
-          screen.getByPlaceholderText('Ask a question'),
-          'Hello assistant'
-        );
+        typeInComposer('Hello assistant');
         userEvent.click(screen.getByLabelText('Send message'));
 
         await waitFor(() => {
@@ -1385,6 +1359,95 @@ describe('CompassAssistantProvider', function () {
     );
   });
 
+  describe('sending automatically after tool calls', function () {
+    function createScriptedTransport(responses: UIMessageChunk[][]) {
+      const sendMessages = sinon.stub();
+      responses.forEach((chunks, i) => {
+        sendMessages.onCall(i).callsFake(() =>
+          Promise.resolve(
+            new ReadableStream<UIMessageChunk>({
+              start(controller) {
+                chunks.forEach((chunk) => controller.enqueue(chunk));
+                controller.close();
+              },
+            })
+          )
+        );
+      });
+      return {
+        sendMessages,
+        reconnectToStream: () => Promise.resolve(null),
+      };
+    }
+
+    const toolStep: UIMessageChunk[] = [
+      { type: 'start' },
+      { type: 'start-step' },
+      {
+        type: 'tool-input-available',
+        toolCallId: 'call-1',
+        toolName: 'list-databases',
+        input: {},
+      },
+      {
+        type: 'tool-output-available',
+        toolCallId: 'call-1',
+        output: { databases: [] },
+      },
+      { type: 'finish-step' },
+      { type: 'finish' },
+    ];
+
+    const answerStep: UIMessageChunk[] = [
+      { type: 'start' },
+      { type: 'start-step' },
+      { type: 'text-start', id: 't1' },
+      { type: 'text-delta', id: 't1', delta: 'No databases found' },
+      { type: 'text-end', id: 't1' },
+      { type: 'finish-step' },
+      { type: 'finish' },
+    ];
+
+    function createChat(transport: ReturnType<typeof createScriptedTransport>) {
+      return createDefaultChat({
+        options: { transport },
+        originForPrompt: 'foo',
+        appNameForPrompt: 'bar',
+        atlasService: {
+          assistantApiEndpoint: () => 'https://example.com/assistant/api/v1',
+        } as unknown as AtlasService,
+        logger: createNoopLogger(),
+        track: () => undefined,
+      });
+    }
+
+    it('asks the model to respond after a tool that needed no approval ran', async function () {
+      const transport = createScriptedTransport([toolStep, answerStep]);
+      const chat = createChat(transport);
+
+      await chat.sendMessage({ text: 'list my databases' });
+
+      await waitFor(() => {
+        expect(transport.sendMessages).to.have.been.calledTwice;
+      });
+      await waitFor(() => {
+        expect(chat.status).to.equal('ready');
+        const last = chat.messages[chat.messages.length - 1];
+        expect(last.parts.some((p) => p.type === 'text')).to.be.true;
+      });
+    });
+
+    it('does not send again after a plain text response', async function () {
+      const transport = createScriptedTransport([answerStep]);
+      const chat = createChat(transport);
+
+      await chat.sendMessage({ text: 'hello' });
+      await waitFor(() => expect(chat.status).to.equal('ready'));
+
+      expect(transport.sendMessages).to.have.been.calledOnce;
+    });
+  });
+
   describe('model selection', function () {
     async function sendMessageAndGetRequestedModel(
       enableSkillsInAssistant: boolean
@@ -1436,7 +1499,9 @@ describe('CompassAssistantProvider', function () {
       );
     });
 
-    it('uses the chat model when enableSkillsInAssistant is disabled', async function () {
+    // TODO(COMPASS-11250): covers the legacy input, which can't render now that
+    // enableSkillsInAssistant is released. Re-enable if the flag is flipped back.
+    it.skip('uses the chat model when enableSkillsInAssistant is disabled', async function () {
       expect(await sendMessageAndGetRequestedModel(false)).to.eq(
         AI_MODEL_CHAT_VERSION
       );

@@ -116,6 +116,10 @@ jobs:
               dnf install -y compat-openssl11
             container:
               image: rockylinux:9
+              # Newer rockylinux:9 images ship without PATH in their config; setup-node
+              # then prepends to an empty PATH and `bash` can no longer be found.
+              env:
+                PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
               volumes:
                 - ${{ github.workspace }}:/compass
 
@@ -198,7 +202,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.22.2
+          node-version: 24.23.0
           cache: 'npm'
 
       - name: Install npm@11.16.0
